@@ -1,36 +1,21 @@
-import fractions
-from contextlib import asynccontextmanager
-from email.policy import default
-from http.client import HTTPException
-from uuid import uuid4
+import asyncio
 
 import fastapi
-from fastapi import Form, FastAPI
-from pip._internal.cli import status_codes
-from pydantic import BaseModel
+from fastapi import Form
 from starlette import status
 from starlette.responses import FileResponse
-from fastapi.staticfiles import StaticFiles
 import uvicorn
-
 from pathlib import Path
-from pydantic import BaseModel
 import candidates
+from models.basemodel import ScoreData, Users_Post
+from models.alchemy.datebase import session_factory
+from fastapi.staticfiles import StaticFiles
 
-class ScoreData(BaseModel):
-    candidate: str
-    score: float
-    fractions: str
-
-
-
+from models.alchemy.models import UserORM
 
 app = fastapi.FastAPI()
-
-from fastapi.staticfiles import StaticFiles
-
 app.mount("/static", StaticFiles(directory="static"), name="static")
-#app.mount("/", StaticFiles(directory=os.path.dirname(os.path.abspath(__file__)), html=True), name="root")
+
 
 async def File_Response1(data_path: str) -> FileResponse:
     """1. Проверка файла, при его отсутствии возращает ошибку 404 (File not found), если этот файл есть,
@@ -45,7 +30,7 @@ async def File_Response1(data_path: str) -> FileResponse:
 @app.get("/")
 async def responce_file():
     """Возращает главное окно приложение"""
-    return await File_Response1(r"C:\Users\админ\PycharmProjects\PythonProject2\index.html")
+    return await File_Response1(r"static/index.html")
 
 @app.get('/admins')
 async def admins():
@@ -63,15 +48,13 @@ async def onlines():
 @app.get('/interview')
 async def interview() -> FileResponse:
     """2. Возращаем функцию, но туда вставляем ссылку """
-    return await File_Response1(r'/static/html/sobes_index.html')
+    return await File_Response1(r'static/sobes_index.html')
 
 
 
 @app.post('/add_sobes/score', status_code=status.HTTP_201_CREATED)
 async def scores1( data: ScoreData):
-    print(f"📥 Получены данные: {data}")
-    print(f"📥 candidate: {data.candidate}, score: {data.score}")
-    from Qustion_scores import Add_scores, scores_add, main_score
+    from Qustion_scores import Add_scores, scores_add
     payload = Add_scores(scores=data.score, lvl=1)
     result = await scores_add(payload)
     print('Result ', result)
@@ -83,33 +66,24 @@ async def scores1( data: ScoreData):
     #     #Qustion_scores.scores_add()
 
 
+
+
 @app.post('/add_sobes', status_code=status.HTTP_201_CREATED)
 async def add_sobes(username: str = Form(...),rang: int = Form(...),fraction: str = Form(...),time: str = Form(...)):
     """Обработка post запроса, работает вместе с функцией users_post и с классом Users_Post в файле candidates.py,
     создаем переменную, туда мы закидываем из класса поля присваивая параметры функции,
      потом мы создаем новую переменную и присваиваем асинхронную функцию, после этого возращаем эту переменную"""
-    from candidates import users_post, Users_Post
 
-    payload = Users_Post(username=username, rang=rang, fraction=fraction, time=time)
-    result = await users_post(payload)
-    print('Result ', result)
-    return  await File_Response1(r'/static/html/sobes_index2.html')
+    return await File_Response1(r'static/sobes_index2.html')
 
 @app.post('/add_sobes/users', status_code=status.HTTP_201_CREATED)
-async def add_sobes(username: str = Form(...)) -> FileResponse:
+async def add_sobes(username: str = Form(...)):
     """добавление участника в таблицу"""
-    from candidates import add_candidates_post, users_add, users
-    payload = add_candidates_post(
-        username=username,
-        # fraction=data
-        # rang=users.set().get('rang'),
-        # fraction=
-    )
-
-
-    result = await users_add(payload)
-    print("result")
-    return result
+    with session_factory() as session:
+        new_user =  UserORM(username=username, fraction='Organ', overall_Assessment='none', rang=2, lvl=0)
+        session.add(new_user)
+        session.commit()
+    return new_user
 
 
 @app.patch('/add_sobes/users/{user_id}')
@@ -140,5 +114,6 @@ async def shop():
 
 
 if __name__ == "__main__":
+    asyncio.run(candidates.create_tables())
     print('ЗАПУСК')
     uvicorn.run(app, host="127.0.0.1", port=8000)

@@ -1,30 +1,16 @@
-from http.client import HTTPException
-from typing import List
-
 import fastapi
 from fastapi import FastAPI
 from pydantic import BaseModel
 from dotenv import load_dotenv
-import uvicorn
 import os
 import random
+
+from models.basemodel import Add_scores, Question, ADD_Question
 
 load_dotenv()
 app = FastAPI()
 
-class Question(BaseModel):
-    question: str | None
-    scores: float
-    lvl: int
-class Add_scores(BaseModel):
-    scores: float
-    lvl: int
 
-
-class ADD_Question(BaseModel):
-    Question: str
-    scores: float
-    lvl: int
 
 # question_super = []
 score = []
@@ -47,7 +33,7 @@ async def scores_add(payload: Add_scores):
     return  score, max_score, sum_score
 
 async def question_func_get():
-    """Меняется вопрос РАНДОМНО"""
+
     question_all =  os.getenv('questions')
     question = question_all.split('?')
     question1 = random.choice(question) + "?"

@@ -1,81 +1,32 @@
-from contextlib import asynccontextmanager
 from uuid import uuid4
-from fastapi import FastAPI, Depends
-from pydantic import BaseModel
+from fastapi import Depends
 from datetime import datetime
-from typing import List, Optional
+from typing import List
 from sqlalchemy.orm import Session
-from sqlalchemy import create_engine, select
-from sqlalchemy.orm import declarative_base, DeclarativeBase, Mapped, mapped_column, sessionmaker
-from uvicorn import lifespan
-
-
-DATABASE_URL = "postgresql://postgres:admin@localhost:5432/postgres"
-engine = create_engine(DATABASE_URL)
-session = sessionmaker(bind=engine)
-
-
-
-class Base(DeclarativeBase):
-    id: Mapped[str] = mapped_column(primary_key=True, default=lambda: str(uuid4()))
-
-class UserORM(Base):
-    __tablename__ = 'users'
-
-    username: Mapped[str]
-    rang: Mapped[int]
-    fraction: Mapped[str]
-    lvl: Mapped[int]
-    data_time: Mapped[str]
-
-
-class User(BaseModel):
-    id: str
-    username: str
-    rang: int
-    fraction: str
-    lvl: int
-    data_time: str = datetime.now().strftime("%Y-%m-%d %H:%M:%S") # год-месяц-день час:минута:секунда
-
-class Users_Post(BaseModel):
-    username: str
-    rang: int
-    fraction: str
-    time: str
-
-class Users_Patch(BaseModel):
-    username: str | None = None
-    rang: int | None = None
-    fraction: str | None = None
-
-
-class add_candidates_post(BaseModel):
-    username: str
-    # rang: int | None = None
-    # fraction: str | None = None
+from sqlalchemy import select
+from models.basemodel import User,Users_Post, add_candidates_post, Users_Patch
+from models.alchemy.datebase import Base, engine
+from models.alchemy.models import UserORM
 
 users: List[User] = []
 
 
-@asynccontextmanager
-async def lifespan(_app: FastAPI):
+
+async def create_tables() -> None:
+    Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
-    yield
-async def get_db():
-    with session() as db:
-        yield db
 
 
-async def window(db: Session = Depends(get_db)):
+async def window(db: Session = Depends(create_tables)):
     """Возращение списка users(SELECT * FROM users)"""
     users_db = db.scalars(select(UserORM)).all()
     print('UsersDB ', users_db)
     return users, users_db
 
-async def users_post(payload: Users_Post) -> User:
-    """Добавление пользователей через main Form"""
-    new_user = User(username=payload.username, rang=payload.rang, lvl=0, fraction=payload.fraction, data_time=payload.time)
-    return new_user
+# async def users_post(payload: Users_Post) -> User:
+#     """Добавление пользователей через main Form"""
+#     new_user = User(username=payload.username, rang=payload.rang, lvl=0, fraction=payload.fraction, data_time=payload.time)
+#     return new_user
 
 
 async def users_add(payload: add_candidates_post) -> User:
